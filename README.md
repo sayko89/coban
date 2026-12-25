@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>A persistent terminal server and attention queue for coding agents.</b><br>
-  <i>Kodlama ajanları için kalıcı terminal sunucusu ve onay kuyruğu.</i>
+  <i>Close the browser, keep the agents running, and answer only when one of them asks.</i>
 </p>
 
 <p align="center">

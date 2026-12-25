@@ -16,7 +16,7 @@ let page;
 let video;
 
 function heading(number, title) {
-  console.log(`\n${'='.repeat(72)}\n=== ${number}/9 ${title.toLocaleUpperCase('tr-TR')} ===\n${'='.repeat(72)}`);
+  console.log(`\n${'='.repeat(72)}\n=== ${number}/9 ${title.toUpperCase()} ===\n${'='.repeat(72)}`);
 }
 
 async function api(route, method = 'GET', body) {
@@ -103,7 +103,7 @@ async function submitCli(args, commandLabel) {
 async function main() {
   fs.mkdirSync(VIDEO_DIR, { recursive: true });
 
-  heading(1, 'KURULUM');
+  heading(1, 'SETUP');
   const info = await api('/api/info');
   const existing = await getSessions();
   const sessionSpecs = [
@@ -141,18 +141,18 @@ async function main() {
       await api('/api/sessions', 'POST', spec);
     }
   }
-  await page.locator('#langSelect').selectOption('tr');
+  await page.locator('#langSelect').selectOption('en');
   await page.locator('[data-view="herd"]').click();
   await pause(4000);
   await Promise.all(['agent-1', 'agent-2', 'agent-3'].map(name => waitForDemoPrompt(name)));
   console.log('Four tabs are visible; the herd overview is populated.');
   await pause(2500);
 
-  heading(2, 'AYNI ANDA ÜÇ AJAN');
+  heading(2, 'THREE AGENTS AT ONCE');
   const firstTasks = [
-    ['agent-1', 'kullanım grafiği yaz'],
-    ['agent-2', 'veri işini hızlandır'],
-    ['agent-3', 'kodu incele'],
+    ['agent-1', 'write a usage chart'],
+    ['agent-2', 'speed up the data job'],
+    ['agent-3', 'review the code'],
   ];
   const blockedTasks = Promise.all(firstTasks.map(([name, text]) => sendDemoTask(name, text)));
   console.log('All three task prompts were sent together; showing the working cards.');
@@ -161,10 +161,10 @@ async function main() {
   console.log('All three demo agents are now waiting for approval.');
   await pause(2500);
 
-  heading(3, 'ONAYLAR');
+  heading(3, 'APPROVALS');
   let agent1State = (await getSessions()).find(session => session.name === 'agent-1');
   if (agent1State?.state !== 'blocked') {
-    await sendDemoTask('agent-1', 'kullanım grafiğini onayla');
+    await sendDemoTask('agent-1', 'approve the usage chart');
     agent1State = (await getSessions()).find(session => session.name === 'agent-1');
   }
   const agent1Card = page.locator('.card').filter({ hasText: 'agent-1' }).first();
@@ -180,14 +180,14 @@ async function main() {
   await waitForPrompt('agent-1');
 
   let agent2State = (await getSessions()).find(session => session.name === 'agent-2');
-  if (agent2State?.state !== 'blocked') await sendDemoTask('agent-2', 'ret örneği');
+  if (agent2State?.state !== 'blocked') await sendDemoTask('agent-2', 'rejection example');
   await api('/api/sessions/agent-2/answer', 'POST', { answer: 'no', source: 'cli' });
   await waitForPrompt('agent-2');
   agent2State = (await getSessions()).find(session => session.name === 'agent-2');
   console.log('agent-1 approved in the visible UI; agent-2 rejected through the API; agent-3 is left to email approval.');
   await pause(2500);
 
-  heading(4, 'TERMİNAL VE SEKME GEÇİŞLERİ');
+  heading(4, 'TERMINAL AND TABS');
   await showWorkspaceTab('web-dashboard', 'agent-1');
   await page.locator('#tabs .tab').filter({ hasText: 'dev-server' }).click();
   await pause(3000);
@@ -195,11 +195,11 @@ async function main() {
   await showWorkspaceTab('web-dashboard', 'agent-1');
   await pause(2500);
 
-  heading(5, 'RİSKLİ KOMUT');
-  await sendDemoTask('agent-1', 'testleri çalıştır');
+  heading(5, 'RISKY COMMAND');
+  await sendDemoTask('agent-1', 'run the tests');
   await api('/api/sessions/agent-1/answer', 'POST', { answer: 'yes', source: 'cli' });
   await waitForPrompt('agent-1');
-  await sendDemoTask('agent-1', 'eski derleme dosyalarını temizle');
+  await sendDemoTask('agent-1', 'clean up old build files');
   await showWorkspaceTab('web-dashboard', 'agent-1');
   await page.locator('#ask.risky').waitFor({ state: 'visible', timeout: 10000 });
   console.log('The risky-command warning is visible.');
@@ -211,7 +211,7 @@ async function main() {
   await waitForPrompt('agent-1');
   await pause(2500);
 
-  heading(6, 'OTOMATİK ONAY');
+  heading(6, 'AUTO-APPROVE');
   await page.locator('[data-view="rules"]').click();
   await page.locator('#rPattern').fill('npm run deploy');
   const rulesBefore = await api('/api/rules');
@@ -238,7 +238,7 @@ async function main() {
   if (!autoAgent) throw new Error('The demo-agent button did not open a new terminal.');
   const terminalInput = page.getByRole('textbox', { name: 'Terminal input' });
   await terminalInput.waitFor({ state: 'visible', timeout: 10000 });
-  await terminalInput.pressSequentially('yeni özellik');
+  await terminalInput.pressSequentially('new feature');
   await terminalInput.press('Enter');
   const autoDeadline = Date.now() + 30000;
   while (Date.now() < autoDeadline) {
@@ -254,9 +254,9 @@ async function main() {
   console.log(`Rule auto-approved the deployment prompt for ${autoAgent.name}.`);
   await pause(2500);
 
-  heading(7, 'MAİL ONAYI');
+  heading(7, 'EMAIL APPROVAL');
   await showWorkspaceTab('review', 'agent-3');
-  console.log('MAİL GELDİ: telefonu göster, maildeki Onayla butonuna bas');
+  console.log('EMAIL ARRIVED: show the phone and press Approve in the email');
   const mailInfo = info.mail || {};
   const agent3State = (await getSessions()).find(session => session.name === 'agent-3');
   if (agent3State?.state !== 'blocked') {
@@ -283,7 +283,7 @@ async function main() {
   }
   await pause(2500);
 
-  heading(8, 'GEÇMİŞ VE EKLENTİLER');
+  heading(8, 'HISTORY AND PLUGINS');
   await page.locator('[data-view="history"]').click();
   await pause(1000);
   for (let i = 0; i < 3; i++) {
@@ -293,11 +293,11 @@ async function main() {
   await page.locator('[data-view="plugins"]').click();
   await pause(2500);
 
-  heading(9, 'DİLLER');
+  heading(9, 'LANGUAGES');
   await page.locator('[data-view="history"]').click();
-  for (const language of ['en', 'de', 'es']) {
+  for (const language of ['tr', 'de', 'es']) {
     await page.locator('#langSelect').selectOption(language);
-    if (language === 'en') {
+    if (language === 'tr') {
       await pause(1000);
       await page.locator('[data-view="herd"]').click();
       await pause(1000);
@@ -307,7 +307,7 @@ async function main() {
       await pause(3000);
     }
   }
-  await page.locator('#langSelect').selectOption('tr');
+  await page.locator('#langSelect').selectOption('en');
   await page.locator('[data-view="herd"]').click();
   await pause(10000);
 
