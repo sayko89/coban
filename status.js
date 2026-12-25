@@ -24,9 +24,9 @@ const PROMPTS = [
 
 // Risky commands: if the command awaiting approval looks like one of these, the user is warned.
 const RISKS = [
-  { re: /\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r/i, id: 'rmrf', label: 'Permanently deletes files (rm -rf)' },
-  { re: /Remove-Item\b.*-Recurse|\bdel\s+\/s|\brmdir\s+\/s/i, id: 'deleteFolders', label: 'Permanently deletes folders' },
-  { re: /git\s+push\b.*(--force|-f\b)/i, id: 'forcePush', label: 'Overwrites remote history (force push)' },
+  { re: /\brm\b(?=.*\s(-[a-z]*r|--recursive))(?=.*\s(-[a-z]*f|--force))/i, id: 'rmrf', label: 'Permanently deletes files (rm -rf)' },
+  { re: /\b(Remove-Item|rm|ri|del|rmdir)\b.*\s-Recurse|\bdel\s+\/s|\brmdir\s+\/s/i, id: 'deleteFolders', label: 'Permanently deletes folders' },
+  { re: /git\s+push\b.*(--force|\s-f\b|\s\+\S)/i, id: 'forcePush', label: 'Overwrites remote history (force push)' },
   { re: /git\s+reset\s+--hard|git\s+clean\s+-[a-z]*f/i, id: 'discard', label: 'Discards uncommitted changes' },
   { re: /\b(drop|truncate)\s+(table|database|schema)\b/i, id: 'dropTable', label: 'Deletes database tables or data' },
   { re: /\bdelete\s+from\b(?!.*\bwhere\b)/i, id: 'deleteAll', label: 'Deletes every row in the table (no WHERE)' },
@@ -69,6 +69,23 @@ function visibleLines(screen) {
   }
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   return lines;
+}
+
+// Like visibleLines, but rows that belong to one wrapped line are joined, so a long command
+// is checked as a whole even in a narrow terminal ("git push --fo" + "rce").
+function logicalLines(screen) {
+  const buf = screen.buffer.active;
+  const lines = [];
+  for (let i = buf.baseY; i < buf.baseY + screen.rows; i++) {
+    const line = buf.getLine(i);
+    const continues = Boolean(buf.getLine(i + 1)?.isWrapped);
+    const text = line ? line.translateToString(!continues) : '';
+    if (line?.isWrapped && lines.length) lines[lines.length - 1] += text;
+    else lines.push(text);
+  }
+  const out = lines.map(l => l.trimEnd());
+  while (out.length && !out[out.length - 1]) out.pop();
+  return out;
 }
 
 // The last N lines including scrollback (for "coban read")
@@ -115,7 +132,7 @@ function detect(s, now = Date.now()) {
   // (resizing the terminal makes many programs redraw their prompt).
   const sameQuestion = s.state === 'blocked' && prompt && prompt.question === s.prompt;
   if (prompt && (quietFor >= QUIET_FOR_PROMPT_MS || sameQuestion)) {
-    return { state: 'blocked', prompt: prompt.question, answers: prompt.answers, risk: findRisk(lines) };
+    return { state: 'blocked', prompt: prompt.question, answers: prompt.answers, risk: findRisk(logicalLines(s.screen)) };
   }
 
   const isEcho = s.lastOutputAt - s.lastInputAt < ECHO_WINDOW_MS;
@@ -126,4 +143,4 @@ function detect(s, now = Date.now()) {
   return { state: 'idle' };
 }
 
-module.exports = { createScreen, visibleLines, recentLines, detect, findRisk };
+module.exports = { createScreen, visibleLines, logicalLines, recentLines, detect, findRisk };
