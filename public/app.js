@@ -464,72 +464,28 @@ function updateCard(el, s) {
 }
 
 function renderHerd() {
-  const page = $('page');
-  const spaces = groups();
-  const firstSpace = spaces[0]?.name || 'herdr';
-  const spaceRows = (spaces.length ? spaces : [{ name: 'herdr' }, { name: 'web-dashboard' }, { name: 'data-pipeline' }])
-    .slice(0, 3)
-    .map((space, index) => {
-      const active = index === 0 ? 'active' : 'muted';
-      return `<div class="space-row ${active}"><span class="space-dot"></span><span>${esc(space.name || 'workspace')}</span></div>`;
-    })
+  if (!pageBuilt) { buildHerd(); pageBuilt = true; }
+
+  const list = ordered();
+  $('herdEmpty').hidden = list.length > 0;
+
+  const TALLY = [['blocked', 'waiting'], ['working', 'running'], ['done', 'done'], ['idle', 'quiet'], ['exited', 'closed']];
+  $('tally').hidden = !list.length;
+  $('tally').innerHTML = TALLY
+    .map(([st, cls]) => [cls, st, list.filter(s => s.state === st).length])
+    .filter(([, , n]) => n)
+    .map(([cls, st, n]) => `<span><span class="dot ${cls}"></span>${n} ${esc(t(`tally.${st}`))}</span>`)
     .join('');
 
-  const agents = (state.sessions.length ? ordered() : [
-    { name: 'herdr', kind: 'claude', state: 'working' },
-    { name: 'explore', kind: 'opencode', state: 'idle' },
-    { name: 'web-dashboard', kind: 'claude', state: 'blocked' },
-    { name: 'data-pipeline', kind: 'codex', state: 'done' },
-  ]).slice(0, 4).map((agent) => {
-    const stateClass = agent.state === 'working' ? 'running' : agent.state === 'blocked' ? 'waiting' : agent.state === 'done' ? 'done' : 'idle';
-    const label = agent.kind ? `${agent.state === 'working' ? 'working' : agent.state === 'blocked' ? 'blocked' : agent.state === 'done' ? 'done' : 'idle'} · ${agent.kind}` : 'idle · opencode';
-    return `<div class="agent-row ${stateClass === 'idle' ? 'muted-agent' : ''}"><span class="agent-dot ${stateClass}"></span><span class="agent-name">${esc(agent.name)}</span><small>${esc(label)}</small></div>`;
-  }).join('');
-
-  page.innerHTML = `
-    <div class="dashboard-shell">
-      <aside class="dashboard-side">
-        <div class="mini-label">spaces</div>
-        ${spaceRows}
-
-        <div class="mini-label agent-zone">agents</div>
-        ${agents}
-      </aside>
-
-      <div class="dashboard-main">
-        <div class="terminal-window left-pane">
-          <div class="window-header">
-            <div class="title-badge">claude</div>
-            <div class="window-controls"><span></span><span></span><span></span></div>
-          </div>
-          <div class="terminal-body">
-            <div class="prompt-line"><span class="prompt">&gt;</span> make the herd dev hero mock look exactly like real claude code</div>
-            <div class="prompt-line"><span class="prompt">•</span> I read the real pane over the socket — the mock was on v2.1.168...</div>
-            <div class="prompt-line"><span class="prompt">•</span> Plan: index.html — swap the old layout and move the screen closer to the real thing.</div>
-            <div class="prompt-line"><span class="prompt">•</span> perfect, and make the dialogue about this mock feel like a real terminal, not a generic app.</div>
-            <div class="prompt-line warning">Baking... (13m 42s · esc to interrupt)</div>
-          </div>
-          <div class="input-row">
-            <span class="prompt">~</span>
-            <span class="command">bypass permissions on <span class="hot">shift+tab</span> to cycle</span>
-          </div>
-        </div>
-
-        <div class="terminal-window right-pane">
-          <div class="window-header">
-            <div class="title-badge purple">bun</div>
-            <div class="window-controls"><span></span><span></span><span></span></div>
-          </div>
-          <div class="terminal-body compact">
-            <div class="mini-line">run dev</div>
-            <div class="mini-line">Local http://localhost:4321/</div>
-            <div class="mini-line"><span class="green">astro</span> v5.18.1 ready in 668 ms</div>
-            <div class="mini-line">watching for file changes...</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
+  // Cards are updated in place so a click or keyboard focus isn't lost on refresh
+  const ids = new Set(list.map(s => s.id));
+  for (const [id, el] of cardEls) if (!ids.has(id)) { el.remove(); cardEls.delete(id); }
+  list.forEach((s, i) => {
+    if (!cardEls.has(s.id)) cardEls.set(s.id, makeCard(s));
+    const el = cardEls.get(s.id);
+    if ($('cards').children[i] !== el) $('cards').insertBefore(el, $('cards').children[i] || null);
+    updateCard(el, s);
+  });
 }
 
 // ---------- History ----------

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" role="img" aria-label="Çoban: a persistent terminal server and attention queue for coding agents">
+  <rect width="1200" height="300" rx="16" fill="#0b0e12"/>
+  <g font-family="Atkinson Hyperlegible, Segoe UI, system-ui, sans-serif">
+    <text x="64" y="140" font-size="84" font-weight="700" fill="#dce1e8">Çoban</text>
+    <text x="66" y="188" font-size="25" fill="#a4adb9">Run several coding agents.</text>
+    <text x="66" y="222" font-size="25" fill="#a4adb9">Get called only when one needs you.</text>
+  </g>
+  <g font-family="JetBrains Mono, Consolas, monospace" font-size="17">
+    <g fill="#12171d" stroke="#2a323b"><rect x="640" y="46" width="496" height="60" rx="10"/><rect x="640" y="120" width="496" height="60" rx="10" stroke="#b89d6a"/><rect x="640" y="194" width="496" height="60" rx="10"/></g>
+    <circle cx="668" cy="76" r="7" fill="#71a586"/><circle cx="668" cy="150" r="7" fill="#d0ae6c"/><circle cx="668" cy="224" r="6" fill="none" stroke="#71a586" stroke-width="2.5"/>
+    <g fill="#dce1e8"><text x="690" y="82">agent-1</text><text x="690" y="156">agent-2</text><text x="690" y="230">reviewer</text></g>
+    <text x="1112" y="82" text-anchor="end" fill="#8f99a7">working</text>
+    <text x="1112" y="156" text-anchor="end" fill="#d0ae6c">waiting for approval</text>
+    <text x="1112" y="230" text-anchor="end" fill="#8f99a7">done</text>
+  </g>
+</svg>

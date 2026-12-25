@@ -6,10 +6,11 @@ const cache = new Map(); // folder -> { at, info, pending }
 const TTL_MS = 8000;
 
 function parse(out) {
-  const lines = out.split('\n').filter(Boolean);
+  const lines = out.split(/\r?\n/).filter(Boolean);
   const head = lines[0] || '';
   // "## main...origin/main [ahead 1, behind 2]", "## No commits yet on main" or "## HEAD (no branch)"
-  const m = head.match(/^## (?:No commits yet on )?([^.\s]+)(?:\.\.\.\S+)?(?: \[(.*)\])?/);
+  // Branch names may contain single dots (release/1.0) but never ".."
+  const m = head.match(/^## (?:No commits yet on )?(\S+?)(?:\.\.\.\S+)?(?: \[(.*)\]| \(no branch\))?$/);
   if (!m) return null;
   const branch = m[1] === 'HEAD' ? 'detached HEAD' : m[1];
   const ahead = Number((m[2] || '').match(/ahead (\d+)/)?.[1] || 0);
@@ -36,4 +37,4 @@ function gitInfo(cwd) {
   return entry?.info || null;
 }
 
-module.exports = { gitInfo };
+module.exports = { gitInfo, parse };

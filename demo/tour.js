@@ -172,7 +172,7 @@ async function main() {
   if (await cardApprove.count() && await cardApprove.isVisible()) {
     await cardApprove.click();
   } else {
-    console.log('The current Sürü mock does not render .card controls; approving agent-1 in its terminal instead.');
+    console.log('No approve button on the card; approving agent-1 in its terminal instead.');
     await showWorkspaceTab('web-dashboard', 'agent-1');
     await page.locator('#yesBtn').waitFor({ state: 'visible', timeout: 10000 });
     await page.locator('#yesBtn').click();

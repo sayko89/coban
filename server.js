@@ -9,7 +9,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { WebSocketServer } = require('ws');
-const { createScreen, visibleLines, recentLines, detect } = require('./status');
+const { createScreen, visibleLines, logicalLines, recentLines, detect } = require('./status');
 const agents = require('./agents');
 const { gitInfo } = require('./git');
 const { createNotifier, riskLabel } = require('./notifier');
@@ -137,7 +137,9 @@ function shellSpec() {
       args: ['-NoLogo', '-NoExit', '-Command', '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8'],
     };
   }
-  return { file: process.env.SHELL || 'bash', args: ['-l'] };
+  // macOS terminals use login shells. On Linux a login shell would reset PATH from /etc/profile
+  // and the "coban" command would disappear, so a normal interactive shell is used there.
+  return { file: process.env.SHELL || 'bash', args: process.platform === 'darwin' ? ['-l'] : [] };
 }
 
 function appendBuffer(s, data) {
@@ -176,6 +178,7 @@ function spawnPty(s, startCommand = s.command) {
   s.startedAt = Date.now();
 
   proc.onData(data => {
+    if (s.pty !== proc) return; // late output of a closed or restarted terminal
     s.lastOutputAt = Date.now();
     s.bufferDirty = true;
     appendBuffer(s, data);
@@ -224,7 +227,12 @@ function createSession({ id, name, workspace, cwd, command, createdAt }, { persi
     approval: null, // { token, mailed, auto } — one-time link created while waiting for approval
   };
   sessions.set(s.id, s);
-  spawnPty(s, startCommand ?? s.command);
+  try {
+    spawnPty(s, startCommand ?? s.command);
+  } catch (err) {
+    sessions.delete(s.id); // don't leave a dead tab that keeps the name taken
+    throw err;
+  }
   if (persist) {
     saveWorkspaces();
     record('created', s, { command: s.command, cwd: s.cwd });
@@ -320,7 +328,7 @@ function tick() {
           riskLine: s.risk?.line,
         });
         // Is there an auto-approval rule for this?
-        const rule = s.answers ? rules.match(visibleLines(s.screen)) : null;
+        const rule = s.answers ? rules.match(logicalLines(s.screen)) : null;
         if (rule) {
           if (rule.answer === 'yes' && s.risk) {
             record('rule-blocked', s, { rule: rule.pattern, riskLabel: s.risk.label, riskIds: s.risk.ids });
@@ -402,7 +410,20 @@ const KEYS = {
 
 // ---------- HTTP API ----------
 
+// The panel gives full terminal access, so other websites open in the same browser must not reach it.
+// Browsers send the page's address in Origin; checking Host as well stops DNS rebinding.
+const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
+const LOCAL_ONLY = LOOPBACK.includes(HOST) || HOST === '::1';
+
+function fromPanel(req) {
+  const { host = '', origin } = req.headers;
+  if (LOCAL_ONLY && !LOOPBACK.includes(host.replace(/:\d+$/, '').toLowerCase())) return false;
+  if (!origin) return true; // not a cross-site browser request (CLI, same-origin GET)
+  try { return new URL(origin).host === host.toLowerCase(); } catch { return false; }
+}
+
 const app = express();
+app.use((req, res, next) => (fromPanel(req) ? next() : res.status(403).json({ error: 'Request blocked: it did not come from the Çoban panel.' })));
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/vendor/xterm', express.static(path.join(__dirname, 'node_modules/@xterm/xterm')));
@@ -591,7 +612,7 @@ app.delete('/api/sessions/:id', (req, res) => {
 // ---------- WebSocket: attaching to a terminal ----------
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({ server, path: '/ws', verifyClient: ({ req }) => fromPanel(req) });
 
 wss.on('connection', (ws, req) => {
   const id = new URL(req.url, 'http://x').searchParams.get('id');
@@ -751,6 +772,19 @@ function shutdown() {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
+function onListenError(port, hint) {
+  return err => {
+    console.error(err.code === 'EADDRINUSE'
+      ? `\n  Port ${port} is already in use. Çoban may already be running; ${hint}`
+      : `\n  Could not listen on port ${port}: ${err.message}`);
+    for (const s of sessions.values()) killSession(s);
+    process.exit(1);
+  };
+}
+const panelError = onListenError(PORT, 'close it or set the PORT environment variable.');
+server.on('error', panelError);
+wss.on('error', () => {}); // ws repeats the server's error; it is handled above
+
 server.listen(PORT, HOST, () => {
   console.log(`\n  Çoban is running:  http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
   if (restored.length) {
@@ -762,6 +796,8 @@ server.listen(PORT, HOST, () => {
     : '  Email notifications off. To turn them on, copy config.example.json to config.json and fill it in.');
 });
 
-http.createServer(approvalApp).listen(settings.approval.port, settings.approval.host, () => {
+const approvalServer = http.createServer(approvalApp);
+approvalServer.on('error', onListenError(settings.approval.port, 'close it or change approval.port in config.json.'));
+approvalServer.listen(settings.approval.port, settings.approval.host, () => {
   if (notifier.enabled) console.log(`  Approval links: ${settings.approval.url}\n`);
 });
