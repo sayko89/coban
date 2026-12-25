@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "coban": "node bin/coban.js"
+    "coban": "node bin/coban.js",
+    "test": "node --test test/unit.test.js test/server.test.js"
   },
   "license": "MIT",
   "dependencies": {

@@ -14,7 +14,10 @@ function createHistory(dataDir) {
       .split('\n')
       .filter(Boolean)
       .slice(-KEEP_IN_MEMORY)
-      .map(line => JSON.parse(line));
+      .flatMap(line => {
+        // A half-written line (e.g. after a power cut) must not throw away the rest
+        try { return [JSON.parse(line)]; } catch { return []; }
+      });
   } catch { /* no file yet */ }
 
   function add(type, data) {

@@ -35,8 +35,10 @@ function createRules(dataDir) {
       const re = new RegExp(rule.pattern, 'i');
       return text => re.test(text);
     }
-    const needle = rule.pattern.toLowerCase();
-    return text => text.toLowerCase().includes(needle);
+    // Whole words only: an "ls" rule must not approve "npm install false-tools"
+    const literal = rule.pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(?<![\\p{L}\\p{N}_-])${literal}(?![\\p{L}\\p{N}_-])`, 'iu');
+    return text => re.test(text);
   }
 
   return {
